@@ -1,5 +1,17 @@
-import { CircleHelp, Maximize, Minimize, Pause, Volume2, VolumeX, createElement } from 'lucide'
-import { colors, loadGame, type Game } from './engine'
+import {
+  Box,
+  CircleHelp,
+  Gamepad2,
+  Maximize,
+  Minimize,
+  Pause,
+  SquareSquare,
+  Volume2,
+  VolumeX,
+  createElement,
+} from 'lucide'
+import { colors, layers, loadGame, type Game } from './engine'
+import { touch, type Gesture } from './touch'
 import { createView } from './view'
 
 const el = (id: string) => document.getElementById(id)!
@@ -19,6 +31,26 @@ const actions: Record<string, number> = {
   KeyZ: 11,
   KeyX: 12,
   Space: 13,
+}
+
+// Fingers move the piece the way they move on the glass. Three-finger gestures
+// pair W with the direction of motion: twist for X, up/down for Z, pinch for Y.
+function gestureAction(
+  fingers: number,
+  gesture: Gesture,
+  dx: number,
+  dy: number,
+  board: { x: number; z: number },
+) {
+  if (fingers === 1) return board.x ? (board.x > 0 ? 2 : 1) : board.z > 0 ? 4 : 3
+  if (fingers === 2) {
+    if (gesture === 'twist') return dx > 0 ? 9 : 16
+    if (gesture === 'pinch') return 0
+    return board.x ? (board.x > 0 ? 14 : 7) : board.z > 0 ? 8 : 15
+  }
+  if (gesture === 'twist') return dx > 0 ? 11 : 18
+  if (gesture === 'pinch') return dx > 0 ? 10 : 17
+  return dx ? (dx > 0 ? 6 : 5) : dy > 0 ? 12 : 19
 }
 
 function preview(game: Game) {
@@ -109,6 +141,12 @@ async function start() {
     tone.start(t)
     tone.stop(t + 0.16)
   }
+  const gauge = layers.map((color) => {
+    const bar = document.createElement('i')
+    bar.style.setProperty('--color', color)
+    el('gauge').prepend(bar)
+    return bar
+  })
   function display() {
     for (const [id, value] of [
       ['score', game.score],
@@ -117,6 +155,10 @@ async function start() {
     ] as const)
       el(id).textContent = String(value).padStart(id === 'score' ? 6 : 2, '0')
     preview(game)
+    gauge.forEach((bar, y) => {
+      const filled = game.board.subarray(y * 27, y * 27 + 27).reduce((n, kind) => n + (kind ? 1 : 0), 0)
+      bar.style.setProperty('--fill', String(filled / 27))
+    })
   }
   function reset() {
     panel.close()
@@ -125,6 +167,7 @@ async function start() {
     notice.textContent = ''
     view.reset()
     view.sync(-1, [])
+    describe()
     display()
   }
   const interval = () => Math.max(360, 1650 - (game.level - 1) * 150)
@@ -158,15 +201,21 @@ async function start() {
     e.preventDefault()
     if (!game.over) resume()
   }
+  // Expose the piece as x,y,z,w cells so browser tests can check each gesture.
+  function describe() {
+    document.body.dataset.piece = game.active.map((p) => [p.x, p.y, p.z, p.w].join()).join(' ')
+  }
   function act(action: number) {
     if (panel.open || game.over) return
     const previous = game.active
     const result = game.step(action)
     if (action || result > 0) fx(action, result)
     if (result < 0) return
+    if (action) el('hint').classList.remove('intro')
     if (!started || result > 0 || action === 0) nextTick = performance.now() + interval()
     started = true
     view.sync(result, previous)
+    describe()
     if (result > 0) {
       display()
       if (game.score > Number(localStorage.getItem('best')))
@@ -191,6 +240,49 @@ async function start() {
       el(id).title = title
     }
   }
+  let pit = localStorage.getItem('view') === 'pit',
+    buttons = localStorage.getItem('buttons') === 'true'
+  function updateLayout() {
+    document.body.classList.toggle('pit', pit)
+    document.body.classList.toggle('buttons', buttons)
+    // The button shows where it leads.
+    el('view').replaceChildren(createElement(pit ? Box : SquareSquare), pit ? '3D' : 'Pit')
+    const title = pit ? 'Switch to 3D view' : 'Switch to pit view'
+    el('view').setAttribute('aria-label', title)
+    el('view').title = title + ' (V)'
+    el('buttons').setAttribute('aria-pressed', String(buttons))
+    view.setPit(pit)
+  }
+  el('buttons').append(createElement(Gamepad2), 'Keys')
+  el('view').onclick = () => {
+    pit = !pit
+    localStorage.setItem('view', pit ? 'pit' : '3d')
+    updateLayout()
+  }
+  el('buttons').onclick = () => {
+    buttons = !buttons
+    localStorage.setItem('buttons', String(buttons))
+    updateLayout()
+  }
+  const hints = [
+    '',
+    '',
+    'Swipe to tip · Twist to spin',
+    'Swipe ↔ to change wells · Twist, swipe ↕ or pinch to turn through W',
+  ]
+  touch(el('game') as HTMLCanvasElement, {
+    step(fingers, gesture, dx, dy) {
+      const action = gestureAction(fingers, gesture, dx, dy, view.toBoard(dx, dy))
+      if (action) act(action)
+    },
+    drop: () => act(13),
+    canLook: () => !pit,
+    look: view.orbit,
+    fingers(count) {
+      if (hints[count]) el('hint').textContent = hints[count]
+      el('hint').classList.toggle('shown', count > 1)
+    },
+  })
   updateButtons()
   el('pause').append(createElement(Pause))
   el('help').append(createElement(CircleHelp))
@@ -230,6 +322,7 @@ async function start() {
     } else if (!e.repeat) {
       if (e.code === 'KeyP' || e.code === 'Escape') dialog('paused')
       if (e.code === 'KeyR') reset()
+      if (e.code === 'KeyV') el('view').click()
       if (e.code === 'KeyF') el('expand').click()
       if (e.key === '?') dialog('help')
     }
@@ -248,7 +341,9 @@ async function start() {
     }
     requestAnimationFrame(frame)
   }
+  updateLayout()
   view.sync(-1, [])
+  describe()
   display()
   document.body.dataset.ready = 'true'
   requestAnimationFrame(frame)

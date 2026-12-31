@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { colors } from './engine'
+import { colors, layers } from './engine'
 import fragmentShader from './shaders/block.frag?raw'
 import vertexShader from './shaders/block.vert?raw'
 
@@ -17,11 +17,13 @@ export function blocks(max: number, mirrored: boolean) {
   mesh.frustumCulled = false
   mesh.setColorAt(0, new T.Color())
   const matrix = new T.Matrix4()
-  const palette = colors.map((color) => new T.Color(color).convertLinearToSRGB())
-  function add(x: number, y: number, z: number, kind: number) {
+  const display = (color: string) => new T.Color(color).convertLinearToSRGB()
+  const palette = colors.map(display),
+    heights = layers.map(display)
+  function add(x: number, y: number, z: number, kind: number, byHeight = false) {
     matrix.makeTranslation(x - 1, y - 4.5, z - 1)
     mesh.setMatrixAt(mesh.count, matrix)
-    mesh.setColorAt(mesh.count++, palette[kind])
+    mesh.setColorAt(mesh.count++, byHeight ? heights[y] : palette[kind])
   }
   function update() {
     mesh.instanceMatrix.needsUpdate = true

@@ -22,6 +22,20 @@ export const colors = [
   '#e7ecff',
 ]
 
+// The pit view colors settled cubes by height, floor first, as Blockout did.
+export const layers = [
+  '#ff3b4e',
+  '#ff8a2b',
+  '#ffd23a',
+  '#4fdc5b',
+  '#35d6f2',
+  '#3f78ff',
+  '#8f55ff',
+  '#e04ff0',
+  '#ff8fc0',
+  '#e7ecff',
+]
+
 export async function loadGame() {
   const wat = await fetch(watUrl).then((response) => response.text())
   const module = await WebAssembly.compile(new Uint8Array(compile(wat)))

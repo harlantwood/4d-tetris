@@ -87,7 +87,15 @@ priv fn distance(s: [i32], cells: [Cell; 4]) -> i32 {
 }
 
 // Quarter-turns in the six coordinate planes, pivoting on the first cube.
+// Actions 14..19 undo 7..12 by completing the other three quarter-turns.
 priv fn rotate(cells: [Cell; 4], action: i32) -> [Cell; 4] {
+    if action <= 12 { return quarter(cells, action) }
+    let out = cells
+    for _i in 0..3 { out = quarter(out, action - 7) }
+    out
+}
+
+priv fn quarter(cells: [Cell; 4], action: i32) -> [Cell; 4] {
     let c = cells[0]
     let out = translate(cells, cell(-c.x, -c.y, -c.z, -c.w))
     for p in mut out {
@@ -150,11 +158,12 @@ pub fn reset(mut s: [i32], seed: i32) {
     s[NEXT] = 2
 }
 
-// 0 gravity, 1..6 movement, 7..12 rotation, 13 hard drop.
+// 0 gravity, 1..6 movement, 7..12 rotation, 13 hard drop,
+// 14..19 the same rotations in reverse.
 // Result: -1 blocked, 0 moved, 1 locked plus the number of cleared planes.
 @export("phase_step")
 pub fn step(mut s: [i32], action: i32) -> i32 {
-    if s[OVER] != 0 || action < 0 || action > 13 { return -1 }
+    if s[OVER] != 0 || action < 0 || action > 19 { return -1 }
     let current = piece(s)
     let delta = match action {
         1 => cell(-1, 0, 0, 0),
@@ -167,7 +176,7 @@ pub fn step(mut s: [i32], action: i32) -> i32 {
         _ => cell(0, -1, 0, 0),
     }
     let target = translate(current, delta)
-    if action >= 7 && action <= 12 {
+    if action >= 7 && action != 13 {
         target = rotate(current, action)
         // Nudge a rotation back inside a wall or away from a neighbor.
         for kick in [cell(0,0,0,0), cell(-1,0,0,0), cell(1,0,0,0), cell(0,0,-1,0),
@@ -219,6 +228,18 @@ test "all rotations are reversible and XW spans three slices" {
         }
         for i in 0u64..4 { assert index(piece(s)[i]) == index(start[i]) }
     }
+}
+
+test "reverse rotations undo each forward rotation" {
+    let s = [0i32; 294]
+    reset(mut s, 11)
+    for axis in 7i32..13 {
+        let start = piece(s)
+        assert step(mut s, axis) == 0
+        assert step(mut s, axis + 7) == 0
+        for i in 0u64..4 { assert index(piece(s)[i]) == index(start[i]) }
+    }
+    assert step(mut s, 20) == -1
 }
 
 test "hard drop matches gravity and awards a distance bonus" {

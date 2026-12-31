@@ -38,6 +38,14 @@
         <button class="shift" data-action="5" aria-label="Shift left"><i>‹</i><kbd>Q</kbd></button>
         <button class="shift" data-action="6" aria-label="Shift right"><kbd>E</kbd><i>›</i></button>
       </div>
+      <div id="gauge" aria-hidden="true"></div>
+      <div id="tools">
+        <button id="view"></button>
+        <button id="buttons" aria-label="On-screen keys" title="On-screen keys"></button>
+      </div>
+      <div id="hint" class="intro">
+        Drag to move · Double-tap to drop<br />2 fingers rotate · 3 fingers for 4D
+      </div>
       <div id="notice" role="status"></div>
     </main>
     <footer>
@@ -64,10 +72,26 @@
           spawn area open.
         </p>
         <p>
-          The first move starts the clock. The outline shows where your piece will land. Drag the board
-          to look around. Try Z, then Space to clear the opening plane.
+          The first move starts the clock. The outline shows where your piece will land. The pit view
+          looks straight down each well and colors the layers by height.
         </p>
-        <dl>
+        <p class="fingers">
+          To clear the opening plane, twist three fingers, then double-tap. Prefer buttons? Turn on Keys.
+        </p>
+        <dl class="fingers">
+          <dt>1 finger</dt>
+          <dd>Drag to move. Double-tap to drop.</dd>
+          <dt>2 fingers</dt>
+          <dd>Swipe to tip that way. Twist to spin.</dd>
+          <dt>3 fingers</dt>
+          <dd>Swipe ↔ to change wells. Twist, swipe ↕ or pinch to turn through W.</dd>
+          <dt>Hold, drag</dt>
+          <dd>Look around in the 3D view</dd>
+        </dl>
+        <p class="keys">
+          Try Z, then Space to clear the opening plane. Drag the 3D view with a mouse to look around.
+        </p>
+        <dl class="keys">
           <dt>← → / ↑ ↓</dt>
           <dd>Move across / in depth</dd>
           <dt>Q / E</dt>
@@ -78,6 +102,8 @@
           <dd>Rotate in YW / XW / ZW</dd>
           <dt>Space</dt>
           <dd>Drop immediately</dd>
+          <dt>V</dt>
+          <dd>Switch between 3D and pit views</dd>
           <dt>P / R</dt>
           <dd>Pause / restart</dd>
         </dl>
