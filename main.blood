@@ -1,0 +1,276 @@
+namespace phase
+
+// Shared i32 memory. Each height has 3 W slices of 3 rows of 3 cells.
+// The active piece is stored separately so validation never mutates the field.
+priv const POSE: u64 = 270
+priv const KIND: u64 = 286
+priv const NEXT: u64 = 287
+priv const SCORE: u64 = 288
+priv const PLANES: u64 = 289
+priv const OVER: u64 = 290
+priv const DROP: u64 = 291
+priv const SEED: u64 = 292
+priv const COUNT: u64 = 293
+
+@derive(Copy)
+priv struct Cell { x: i32, y: i32, z: i32, w: i32 }
+
+priv fn cell(x: i32, y: i32, z: i32, w: i32) -> Cell {
+    Cell { x, y, z, w }
+}
+
+priv fn index(p: Cell) -> u64 {
+    (p.y * 27 + p.w * 9 + p.z * 3 + p.x).to_u64()
+}
+
+priv fn shape(kind: i32) -> [Cell; 4] {
+    let o = cell(0, 0, 0, 0)
+    let l = cell(-1, 0, 0, 0)
+    let r = cell(1, 0, 0, 0)
+    let u = cell(0, 1, 0, 0)
+    let b = cell(0, 0, -1, 0)
+    match kind {
+        1 => [o, l, r, u],
+        2 => [o, l, r, cell(1, 1, 0, 0)],
+        3 => [o, r, u, cell(1, 1, 0, 0)],
+        4 => [o, l, u, cell(1, 1, 0, 0)],
+        5 => [o, r, b, u],
+        6 => [o, r, b, cell(0, 0, 0, 1)],
+        7 => [o, l, r, o],
+        _ => [o, o, o, o],
+    }
+}
+
+priv fn piece(s: [i32]) -> [Cell; 4] {
+    let cells = shape(s[KIND])
+    for i in 0u64..4 {
+        let j = POSE + i * 4
+        cells[i] = cell(s[j], s[j+1], s[j+2], s[j+3])
+    }
+    cells
+}
+
+priv fn save(mut s: [i32], cells: [Cell; 4]) {
+    for i in 0u64..4 {
+        let j = POSE + i * 4
+        s[j] = cells[i].x
+        s[j+1] = cells[i].y
+        s[j+2] = cells[i].z
+        s[j+3] = cells[i].w
+    }
+}
+
+priv fn translate(cells: [Cell; 4], by: Cell) -> [Cell; 4] {
+    let out = cells
+    for p in mut out {
+        p.x += by.x
+        p.y += by.y
+        p.z += by.z
+        p.w += by.w
+    }
+    out
+}
+
+priv fn fits(s: [i32], cells: [Cell; 4]) -> bool {
+    for p in cells {
+        if p.x < 0 || p.x >= 3 || p.y < 0 || p.y >= 10 ||
+           p.z < 0 || p.z >= 3 || p.w < 0 || p.w >= 3 { return false }
+        if s[index(p)] != 0 { return false }
+    }
+    true
+}
+
+priv fn distance(s: [i32], cells: [Cell; 4]) -> i32 {
+    let d: i32 = 0
+    while fits(s, translate(cells, cell(0, -d - 1, 0, 0))) { d += 1 }
+    d
+}
+
+// Quarter-turns in the six coordinate planes, pivoting on the first cube.
+priv fn rotate(cells: [Cell; 4], action: i32) -> [Cell; 4] {
+    let c = cells[0]
+    let out = translate(cells, cell(-c.x, -c.y, -c.z, -c.w))
+    for p in mut out {
+        let v = p
+        p = match action {
+            7 => cell(-v.y, v.x, v.z, v.w),
+            8 => cell(v.x, -v.z, v.y, v.w),
+            9 => cell(-v.z, v.y, v.x, v.w),
+            10 => cell(v.x, -v.w, v.z, v.y),
+            11 => cell(-v.w, v.y, v.z, v.x),
+            _ => cell(v.x, v.y, -v.w, v.z),
+        }
+    }
+    translate(out, c)
+}
+
+priv fn clear_planes(mut s: [i32]) -> i32 {
+    let dest: u64 = 0
+    for y in 0u64..10 {
+        let full = true
+        for i in 0u64..27 {
+            if s[y*27+i] == 0 { full = false }
+        }
+        if !full {
+            if dest != y {
+                for i in 0u64..27 { s[dest*27+i] = s[y*27+i] }
+            }
+            dest += 1
+        }
+    }
+    for i in dest*27..270 { s[i] = 0 }
+    10 - dest.to_i32()
+}
+
+priv fn spawn(mut s: [i32], height: i32) {
+    let k = s[NEXT]
+    s[KIND] = k
+    s[COUNT] = match k { 7 => 3, 8 => 1, _ => 4 }
+    s[SEED] = (s[SEED] * 25173 + 13849) % 65536
+    s[NEXT] = 1 + s[SEED] / 8192
+    let cells = translate(shape(k), cell(1, height, 1, 1))
+    save(mut s, cells)
+    if !fits(s, cells) { s[OVER] = 1 }
+    s[DROP] = distance(s, cells)
+}
+
+@export("phase_reset")
+pub fn reset(mut s: [i32], seed: i32) {
+    for v in mut s { v = 0 }
+    // A playable opening puzzle. Rotating XW lines up all three center gaps.
+    let start: [i32; 81] = [
+        3,3,2, 3,0,2, 1,1,2,   5,5,3, 5,0,3, 5,2,2,   1,1,6, 4,0,6, 4,4,3,
+        3,0,2, 4,0,0, 1,0,0,   5,0,3, 0,0,0, 0,0,2,   1,0,6, 0,0,3, 0,4,3,
+        0,0,2, 4,0,0, 0,0,0,   0,0,0, 0,0,0, 0,0,0,   0,0,6, 0,0,0, 0,0,3
+    ]
+    for i in 0u64..81 { s[i] = start[i] }
+    s[SEED] = seed % 65536
+    s[NEXT] = 1
+    spawn(mut s, 7)
+    s[NEXT] = 2
+}
+
+// 0 gravity, 1..6 movement, 7..12 rotation, 13 hard drop.
+// Result: -1 blocked, 0 moved, 1 locked plus the number of cleared planes.
+@export("phase_step")
+pub fn step(mut s: [i32], action: i32) -> i32 {
+    if s[OVER] != 0 || action < 0 || action > 13 { return -1 }
+    let current = piece(s)
+    let delta = match action {
+        1 => cell(-1, 0, 0, 0),
+        2 => cell(1, 0, 0, 0),
+        3 => cell(0, 0, -1, 0),
+        4 => cell(0, 0, 1, 0),
+        5 => cell(0, 0, 0, -1),
+        6 => cell(0, 0, 0, 1),
+        13 => cell(0, -s[DROP], 0, 0),
+        _ => cell(0, -1, 0, 0),
+    }
+    let target = translate(current, delta)
+    if action >= 7 && action <= 12 {
+        target = rotate(current, action)
+        // Nudge a rotation back inside a wall or away from a neighbor.
+        for kick in [cell(0,0,0,0), cell(-1,0,0,0), cell(1,0,0,0), cell(0,0,-1,0),
+                     cell(0,0,1,0), cell(0,0,0,-1), cell(0,0,0,1), cell(0,1,0,0), cell(0,-1,0,0)] {
+            let trial = translate(target, kick)
+            if fits(s, trial) {
+                target = trial
+                break
+            }
+        }
+    }
+    if action != 13 && fits(s, target) {
+        save(mut s, target)
+        s[DROP] = distance(s, target)
+        return 0
+    }
+    if action != 0 && action != 13 { return -1 }
+    let landing = if action == 13 { target } else { current }
+    for p in landing { s[index(p)] = s[KIND] }
+    let cleared = clear_planes(mut s)
+    s[SCORE] += (10 + 100 * cleared * cleared) * (1 + s[PLANES] / 3)
+    if action == 13 { s[SCORE] += 2 * s[DROP] }
+    s[PLANES] += cleared
+    spawn(mut s, 8)
+    1 + cleared
+}
+
+test "moves across slices and refuses to leave the fourth dimension" {
+    let s = [0i32; 294]
+    reset(mut s, 9)
+    assert step(mut s, 5) == 0
+    assert s[POSE+3] == 0
+    assert step(mut s, 5) == -1
+    assert step(mut s, 6) == 0
+    assert s[POSE+3] == 1
+}
+
+test "all rotations are reversible and XW spans three slices" {
+    let s = [0i32; 294]
+    reset(mut s, 11)
+    for axis in 7i32..13 {
+        let start = piece(s)
+        for turn in 0..4 {
+            assert step(mut s, axis) == 0
+            if turn == 0 && axis == 11 {
+                assert s[POSE+7] == 0
+                assert s[POSE+11] == 2
+            }
+        }
+        for i in 0u64..4 { assert index(piece(s)[i]) == index(start[i]) }
+    }
+}
+
+test "hard drop matches gravity and awards a distance bonus" {
+    let fast = [0i32; 294]
+    reset(mut fast, 42)
+    let slow = fast
+    let d = fast[DROP]
+    assert step(mut fast, 13) == 1
+    for _i in 0..d { assert step(mut slow, 0) == 0 }
+    assert step(mut slow, 0) == 1
+    for i in 0u64..POSE { assert fast[i] == slow[i] }
+    assert fast[SCORE] == slow[SCORE] + 2*d
+    assert fast[KIND] == 2
+}
+
+test "clears only complete heights across W and compacts multiple layers" {
+    let s = [0i32; 294]
+    for i in 0u64..26 { s[i] = 1 }
+    assert clear_planes(mut s) == 0
+    for i in 26u64..54 { s[i] = 2 }
+    s[57] = 5
+    assert clear_planes(mut s) == 2
+    assert s[3] == 5
+    assert s[57] == 0
+}
+
+test "blocked spawn ends the game and reset restores it" {
+    let s = [0i32; 294]
+    reset(mut s, 42)
+    s[8*27+13] = 3
+    assert step(mut s, 13) == 1
+    assert s[OVER] == 1
+    assert step(mut s, 1) == -1
+    reset(mut s, 5)
+    assert s[OVER] == 0
+    assert s[SCORE] == 0
+}
+
+// Encoded offsets for the browser's next-piece preview, using the same geometry.
+@export("phase_preview")
+pub fn preview(kind: i32, i: i32) -> i32 {
+    if i < 0 || i > 3 || (kind == 7 && i == 3) || (kind == 8 && i > 0) { return -1 }
+    let p = shape(kind)[i.to_u64()]
+    p.x + 1 + (p.y + 1)*3 + (p.z + 1)*9 + (p.w + 1)*27
+}
+
+test "the opening puzzle rewards a four-dimensional rotation" {
+    let s = [0i32; 294]
+    reset(mut s, 9)
+    assert step(mut s, 11) == 0
+    assert s[DROP] == 7
+    assert step(mut s, 13) == 2
+    assert s[PLANES] == 1
+    assert s[SCORE] == 124
+}
