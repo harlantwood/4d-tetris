@@ -47,6 +47,19 @@ test('three-finger swipes change wells in both directions', async ({ page }) => 
   await expect(current).toHaveText('W 0')
 })
 
+test('swipes with three fingers in a row are not mistaken for twists', async ({ page }) => {
+  const current = page.locator('.slice.current')
+  const row = (dx: number, dy: number) =>
+    [-65, 0, 65].map((x) => ({ x: center.x + x + dx, y: center.y + dy }))
+  await gesture(page, (t) => row(60 * t, 0))
+  await expect(current).toHaveText('W +1')
+  await gesture(page, (t) => row(-60 * t, 0))
+  await expect(current).toHaveText('W 0')
+  // The opening piece is flat in Z, so a ZW turn leaves it in one well.
+  await gesture(page, (t) => row(0, 60 * t))
+  await expect(current).toHaveText('W 0')
+})
+
 for (const [name, at] of [
   ['clockwise twist', (t: number) => ring(3, 0.6 * t)],
   ['counterclockwise twist', (t: number) => ring(3, -0.6 * t)],

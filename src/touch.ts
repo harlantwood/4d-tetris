@@ -32,6 +32,7 @@ export function touch(canvas: HTMLCanvasElement, on: Handlers) {
     stepped = false,
     base = { x: 0, y: 0, spread: 1 },
     turn = 0,
+    frame = 0,
     axis: 'x' | 'y' = 'x',
     lastTap = { t: -1000, x: 0, y: 0 }
 
@@ -46,17 +47,25 @@ export function touch(canvas: HTMLCanvasElement, on: Handlers) {
     base = pose()
     turn = 0
   }
-  // Average each finger's turn around the shared center, one event at a time.
+  // Best-fit turn around the shared center. Far fingers count most, because the
+  // direction of a finger near the center is meaningless.
   function addTurn(id: number, next: Finger) {
     const before = pose()
     const old = new Map(fingers)
     fingers.set(id, next)
     const after = pose()
+    let cross = 0,
+      dot = 0
     for (const [key, p] of fingers) {
       const q = old.get(key)!
-      const a = Math.atan2(p.y - after.y, p.x - after.x) - Math.atan2(q.y - before.y, q.x - before.x)
-      turn += Math.atan2(Math.sin(a), Math.cos(a)) / fingers.size
+      const ax = q.x - before.x,
+        ay = q.y - before.y,
+        bx = p.x - after.x,
+        by = p.y - after.y
+      cross += ax * by - ay * bx
+      dot += ax * bx + ay * by
     }
+    turn += Math.atan2(cross, dot)
   }
   function slidePiece() {
     for (;;) {
@@ -103,6 +112,13 @@ export function touch(canvas: HTMLCanvasElement, on: Handlers) {
     else on.step(count, mode, sign, 0)
   }
 
+  // Fingers report one at a time, so half a swipe can look like a twist. Judge
+  // the pose once per frame, after every finger has reported.
+  function recognizeTogether() {
+    frame = 0
+    if (!done && fingers.size === count) recognize()
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse') return
     if (e.isPrimary) {
@@ -131,7 +147,10 @@ export function touch(canvas: HTMLCanvasElement, on: Handlers) {
     addTurn(e.pointerId, next)
     if (done) return
     if (mode === 'look') on.look(next.x - old.x, next.y - old.y)
-    else if (e.timeStamp - landed >= settle) recognize()
+    else if (e.timeStamp - landed >= settle) {
+      if (count === 1) recognize()
+      else if (!frame) frame = requestAnimationFrame(recognizeTogether)
+    }
   })
   function lift(e: PointerEvent) {
     if (!fingers.has(e.pointerId)) return
