@@ -1,5 +1,6 @@
 Package {
     name: "phase"
+    src: "engine"
     version: "0.1.0"
     ffi: Ffi { symbols: ["phase_*"] }
 }
