@@ -2,6 +2,8 @@
 
 # Phase 4D
 
+[Play Phase 4D](https://harlantwood.github.io/4d-tetris/) · Updated after each push to `main` passes CI.
+
 A spatial puzzle played across three wells. Each well is a 3 × 3 × 10 slice of a four-dimensional board. Fill all 27 cells at one height to clear that plane. Leave room at the top of the middle well for the next piece.
 
 **Try Z, then Space.** The opening piece turns through the fourth dimension, placing a cube in each well. The outline shows where it will land. Gravity starts with the first legal move and accelerates every three planes.
