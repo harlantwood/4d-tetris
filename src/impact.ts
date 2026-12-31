@@ -59,6 +59,7 @@ export function impact(scene: T.Scene, texture: T.Texture) {
     return true
   }
   return {
+    sparks,
     launch,
     tick,
     cancel() {

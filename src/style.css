@@ -23,6 +23,7 @@ body {
   display: grid;
   grid-template-rows: auto 1fr auto;
   overflow: hidden;
+  -webkit-user-select: none;
   user-select: none;
 }
 button {
@@ -162,6 +163,7 @@ main {
   isolation: isolate;
 }
 #game {
+  -webkit-touch-callout: none;
   position: absolute;
   width: 100%;
   height: 100%;
@@ -323,6 +325,98 @@ dialog button {
 }
 #secondary {
   margin-top: 8px;
+}
+#tools {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  gap: 8px;
+}
+#tools button {
+  width: 52px;
+  height: 52px;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: #141832cc;
+}
+#tools svg {
+  width: 20px;
+  height: 20px;
+}
+#tools [aria-pressed='true'] {
+  color: var(--aqua);
+  border-color: currentColor;
+}
+/* How full each height is, since the pit view hides buried gaps. */
+#gauge {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  width: 38px;
+  display: none;
+  gap: 3px;
+  pointer-events: none;
+}
+.pit #gauge {
+  display: grid;
+}
+#gauge i {
+  height: clamp(6px, 1.5vh, 14px);
+  border-radius: 2px;
+  background: linear-gradient(var(--color) 0 0) 0 / calc(var(--fill, 0) * 100%) 100% no-repeat #ffffff14;
+}
+.pit .shift {
+  display: none;
+}
+.pit #game {
+  cursor: default;
+}
+#hint {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: #0b0f24e0;
+  border: 1px solid var(--stroke);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+#hint.shown {
+  opacity: 1;
+}
+#buttons,
+.fingers {
+  display: none;
+}
+@media (pointer: coarse) {
+  #buttons {
+    display: inline-flex;
+  }
+  p.fingers {
+    display: block;
+  }
+  dl.fingers {
+    display: grid;
+  }
+  .keys {
+    display: none;
+  }
+  #hint.intro {
+    opacity: 1;
+  }
 }
 [hidden] {
   display: none !important;
@@ -492,5 +586,24 @@ dialog button {
   }
   h1 {
     font-size: 15px;
+  }
+}
+@media (pointer: coarse) {
+  body:not(.buttons) footer {
+    display: none;
+  }
+}
+/* The staircase of pits leaves this corner free. */
+@media (pointer: coarse) and (orientation: portrait) {
+  .pit #hint {
+    top: 138px;
+    right: 8px;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    width: calc(40% - 16px);
+    padding: 6px 8px;
+    font-size: 12px;
+    line-height: 1.35;
   }
 }

@@ -6,7 +6,7 @@
 
 A spatial puzzle played across three wells. Each well is a 3 × 3 × 10 slice of a four-dimensional board. Fill all 27 cells at one height to clear that plane. Leave room at the top of the middle well for the next piece.
 
-**Try Z, then Space.** The opening piece turns through the fourth dimension, placing a cube in each well. The outline shows where it will land. Gravity starts with the first legal move and accelerates every three planes.
+**Try Z, then Space** (on a phone, twist three fingers, then double-tap)**.** The opening piece turns through the fourth dimension, placing a cube in each well. The outline shows where it will land. Gravity starts with the first legal move and accelerates every three planes.
 
 | Input | Action |
 | --- | --- |
@@ -15,11 +15,30 @@ A spatial puzzle played across three wells. Each well is a 3 × 3 × 10 slice of
 | W / A / S | Rotate in XY, YZ or XZ |
 | D / Z / X | Rotate in YW, XW or ZW |
 | Space | Drop immediately |
-| Drag | Orbit the wells |
+| V | Switch between the 3D and pit views |
+| Mouse drag | Orbit the 3D view |
 | P / R | Pause or restart |
 | ? / F | Help or fullscreen |
 
-The keycaps also work as touch controls.
+## Views
+
+The 3D view shows the three wells side by side and can be orbited. The pit view looks straight down from the center of each opening, like the 1989 DOS game Blockout. The falling piece becomes an outline, settled cubes are colored by height, and the gauge shows how full each plane is.
+
+## Touch
+
+| Fingers | Gesture | Action |
+| --- | --- | --- |
+| 1 | Drag | Move the piece; keep dragging to keep moving |
+| 1 | Double-tap | Drop immediately |
+| 1 | Hold, then drag | Orbit the 3D view |
+| 2 | Swipe | Tip the piece in that direction |
+| 2 | Twist | Spin it like a dial (XZ) |
+| 3 | Swipe left or right | Shift between wells |
+| 3 | Twist | Rotate in XW |
+| 3 | Swipe up or down | Rotate in ZW |
+| 3 | Pinch or spread | Rotate in YW |
+
+Reversing a gesture reverses the turn. **Keys** shows the on-screen buttons, which cover every action without multi-finger gestures.
 
 ## Run locally
 
