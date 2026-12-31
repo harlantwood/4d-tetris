@@ -1,13 +1,14 @@
 {
   "name": "phase-4d",
   "private": true,
+  "packageManager": "pnpm@12.24.0",
   "type": "module",
   "scripts": {
     "wasm": "node tools/build.mjs",
-    "dev": "npm run wasm && vite",
-    "build": "npm run wasm && vite build",
+    "dev": "pnpm run wasm && vite",
+    "build": "pnpm run wasm && vite build",
     "lint": "blood check && blood lint && tsc --noEmit && prettier --check src tools tests index.html playwright.config.ts vite.config.ts",
-    "test": "blood test && npm run build && playwright test"
+    "test": "blood test && pnpm run build && playwright test"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^6.0.2",
