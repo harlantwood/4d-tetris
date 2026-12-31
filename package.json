@@ -11,10 +11,10 @@
     "test": "blood test && pnpm run build && playwright test"
   },
   "dependencies": {
-    "@fontsource/ibm-plex-mono": "^6.0.2",
+    "@fontsource/ibm-plex-mono": "^6.0.1",
     "@fontsource/orbitron": "^6.0.0",
-    "@fontsource/space-grotesk": "^6.0.2",
-    "lucide": "^1.97.0",
+    "@fontsource/space-grotesk": "^6.0.1",
+    "lucide": "^1.96.0",
     "three": "^0.188.0",
     "watr": "^5.13.11"
   },
