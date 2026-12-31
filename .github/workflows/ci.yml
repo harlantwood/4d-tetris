@@ -7,6 +7,11 @@ on:
 permissions:
   contents: read
 
+# Queue main builds from the start so a slower build cannot publish out of order.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
+  queue: max
+
 jobs:
   test:
     name: Blood and browser
@@ -36,3 +41,22 @@ jobs:
       - run: pnpm run lint
       - run: pnpm exec playwright install --with-deps chromium --only-shell
       - run: pnpm test
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name == 'push'
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment
